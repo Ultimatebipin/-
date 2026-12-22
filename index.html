@@ -100,21 +100,49 @@ function setTab(t){tab=t;document.querySelectorAll("[data-tab]").forEach(b=>b.cl
 function renderView(){
 const s=stages[current],v=$("view");
 if(tab==="learn"){v.innerHTML='<article class="card"><div class="eyebrow">टप्पा '+digits(current+1)+' · संकल्पना</div><p>'+s.lesson+'</p><div class="row"><button class="btn" data-tab="sound">ध्वनीशाळा</button><button class="btn alt" data-tab="quiz">प्रश्न सोडवा</button></div></article>';return;}
-if(tab==="sound"){v.innerHTML='<article class="card"><div class="eyebrow">ऐका · समजून घ्या · तुलना करा</div><p>अक्षराचे नाव, प्रत्यक्ष ध्वनी, उच्चारस्थान आणि भाषेतील वापर यांतला फरक शिकूया.</p><p class="note">यंत्रवाणी उपलब्ध असल्यास ती अक्षर वाचून दाखवेल. मात्र दुर्मिळ ध्वनींसाठी ती प्रमाणित उच्चाराचा पुरावा नाही. पडताळलेली मानवी ध्वनिमुद्रणे पुढील आवृत्तीत जोडली जातील.</p></article><div class="soundgrid">'+sounds.map((x,i)=>'<article class="sound"><div class="eyebrow">ध्वनी नमुना '+digits(i+1)+'</div><div class="glyph">'+x.g+'</div><b>'+x.name+'</b><p><b>उच्चारस्थान:</b> '+x.place+'</p><p>'+x.how+'</p><p><b>उदाहरण:</b> '+x.example+'</p><button class="btn" data-speak="'+x.g+'">यंत्रवाणीने ऐका</button><p class="note">'+x.caution+'</p></article>').join("")+'</div>';return;}
+if(tab==="sound"){v.innerHTML='<article class="card"><div class="eyebrow">ऐका · समजून घ्या · तुलना करा</div><p>अक्षराचे नाव, प्रत्यक्ष ध्वनी, उच्चारस्थान आणि भाषेतील वापर यांतला फरक शिकूया.</p><p class="note">यंत्रवाणी उपलब्ध असल्यास ती अक्षर वाचून दाखवेल. मात्र दुर्मिळ ध्वनींसाठी ती प्रमाणित उच्चाराचा पुरावा नाही. पडताळलेली मानवी ध्वनिमुद्रणे पुढील आवृत्तीत जोडली जातील.</p></article><div class="soundgrid">'+sounds.map((x,i)=>'<article class="sound"><div class="eyebrow">ध्वनी नमुना '+digits(i+1)+'</div><div class="glyph">'+x.g+'</div><b>'+x.name+'</b><p><b>उच्चारस्थान:</b> '+x.place+'</p><p>'+x.how+'</p><p><b>उदाहरण:</b> '+x.example+'</p><button class="btn" data-speak="'+x.g+'">यंत्रवाणीने ऐका</button><p class="note" data-speech-status aria-live="polite"></p><p class="note">'+x.caution+'</p></article>').join("")+'</div>';return;}
 const q=s.qs[question];
 if(!q){v.innerHTML='<article class="card"><h2>हा टप्पा पूर्ण झाला!</h2><p>प्रश्न सोडवले. संकल्पना पुन्हा वाचून पाहा.</p><div class="row"><button class="btn" data-next-stage>पुढील टप्पा</button><button class="btn alt" data-tab="learn">धडा पुन्हा पाहा</button></div></article>';return;}
 v.innerHTML='<article class="card"><div class="eyebrow">प्रश्न '+digits(question+1)+' / '+digits(s.qs.length)+'</div><div class="q">'+q[0]+'</div><div class="choices">'+q[1].map((c,i)=>'<button class="choice" data-answer="'+i+'">'+digits(i+1)+'. '+c+'</button>').join("")+'</div><div id="feedback"></div><div class="row"><button class="btn" id="nextQuestion" disabled>पुढचा प्रश्न</button></div></article>';
 }
 function answer(i){if(answered)return;answered=true;const q=stages[current].qs[question],ok=i===q[2];document.querySelectorAll("[data-answer]").forEach((b,j)=>{if(j===q[2])b.classList.add("correct");if(j===i&&!ok)b.classList.add("wrong");b.disabled=true;});if(ok){score+=10;streak++;}else streak=0;save();stats();$("feedback").innerHTML='<div class="feedback '+(ok?"good":"bad")+'"><b>'+(ok?"अचूक उत्तर! +१० गुण":"उत्तर चुकले; स्पष्टीकरण समजून घ्या.")+'</b><br>'+q[3]+'</div>';$("nextQuestion").disabled=false;}
 function nextQuestion(){question++;answered=false;if(question>=stages[current].qs.length&&!done.includes(current)){done.push(current);save();}renderView();renderStages();stats();}
-function speak(t){if(!("speechSynthesis"in window)||!("SpeechSynthesisUtterance"in window)){alert("या ब्राउझरमध्ये यंत्रवाणी उपलब्ध नाही.");return;}const u=new SpeechSynthesisUtterance(t);u.lang="mr-IN";u.rate=.75;window.speechSynthesis.cancel();window.speechSynthesis.speak(u);}
+function speak(t,button){
+const status=button?.parentElement?.querySelector("[data-speech-status]");
+const say=()=>{
+ const voices=window.speechSynthesis.getVoices();
+ const voice=voices.find(v=>/^mr([_-]|$)/i.test(v.lang));
+ const u=new SpeechSynthesisUtterance(t);
+ u.lang="mr-IN";u.rate=.78;
+ if(voice)u.voice=voice;
+ if(status)status.textContent=voice?"मराठी आवाज सुरू होत आहे…":"या उपकरणात मराठी आवाज सापडला नाही. ब्राउझर/Windows मध्ये Marathi speech voice उपलब्ध आहे का ते तपासा.";
+ u.onstart=()=>{if(status)status.textContent=voice?"मराठी आवाज सुरू आहे.":"आवाज सुरू झाला; मात्र मराठी उच्चार अचूक असतीलच असे नाही.";};
+ u.onend=()=>{if(status)status.textContent="ध्वनी पूर्ण झाला.";};
+ u.onerror=(e)=>{if(status)status.textContent="ध्वनी सुरू होऊ शकला नाही ("+e.error+"). आवाजाची सुविधा किंवा संगणकाचा ध्वनी तपासा.";};
+ window.speechSynthesis.cancel();
+ window.speechSynthesis.resume();
+ window.speechSynthesis.speak(u);
+};
+if(!("speechSynthesis"in window)||!("SpeechSynthesisUtterance"in window)){
+ if(status)status.textContent="या ब्राउझरमध्ये यंत्रवाणी उपलब्ध नाही.";
+ return;
+}
+if(window.speechSynthesis.getVoices().length){say();}
+else{
+ if(status)status.textContent="आवाजांची यादी मिळवत आहे…";
+ let done=false;
+ const ready=()=>{if(done)return;done=true;window.speechSynthesis.removeEventListener("voiceschanged",ready);say();};
+ window.speechSynthesis.addEventListener("voiceschanged",ready);
+ setTimeout(()=>{if(!done){done=true;window.speechSynthesis.removeEventListener("voiceschanged",ready);say();}},1200);
+}
+}
 document.addEventListener("click",e=>{
 const stage=e.target.closest("[data-stage]");if(stage){current=Number(stage.dataset.stage);question=0;answered=false;render();return;}
 const tabButton=e.target.closest("[data-tab]");if(tabButton){setTab(tabButton.dataset.tab);return;}
 const ans=e.target.closest("[data-answer]");if(ans){answer(Number(ans.dataset.answer));return;}
 if(e.target.closest("#nextQuestion")){nextQuestion();return;}
 if(e.target.closest("[data-next-stage]")){current=Math.min(7,current+1);question=0;answered=false;render();return;}
-const speakButton=e.target.closest("[data-speak]");if(speakButton){speak(speakButton.dataset.speak);}
+const speakButton=e.target.closest("[data-speak]");if(speakButton){speak(speakButton.dataset.speak,speakButton);}
 });
 render();
 })();

@@ -109,32 +109,26 @@ function answer(i){if(answered)return;answered=true;const q=stages[current].qs[q
 function nextQuestion(){question++;answered=false;if(question>=stages[current].qs.length&&!done.includes(current)){done.push(current);save();}renderView();renderStages();stats();}
 function speak(t,button){
 const status=button?.parentElement?.querySelector("[data-speech-status]");
-const say=()=>{
- const voices=window.speechSynthesis.getVoices();
- const voice=voices.find(v=>/^mr([_-]|$)/i.test(v.lang));
- const u=new SpeechSynthesisUtterance(t);
- u.lang="mr-IN";u.rate=.78;
- if(voice)u.voice=voice;
- if(status)status.textContent=voice?"मराठी आवाज सुरू होत आहे…":"या उपकरणात मराठी आवाज सापडला नाही. ब्राउझर/Windows मध्ये Marathi speech voice उपलब्ध आहे का ते तपासा.";
- u.onstart=()=>{if(status)status.textContent=voice?"मराठी आवाज सुरू आहे.":"आवाज सुरू झाला; मात्र मराठी उच्चार अचूक असतीलच असे नाही.";};
- u.onend=()=>{if(status)status.textContent="ध्वनी पूर्ण झाला.";};
- u.onerror=(e)=>{if(status)status.textContent="ध्वनी सुरू होऊ शकला नाही ("+e.error+"). आवाजाची सुविधा किंवा संगणकाचा ध्वनी तपासा.";};
- window.speechSynthesis.cancel();
- window.speechSynthesis.resume();
- window.speechSynthesis.speak(u);
-};
 if(!("speechSynthesis"in window)||!("SpeechSynthesisUtterance"in window)){
  if(status)status.textContent="या ब्राउझरमध्ये यंत्रवाणी उपलब्ध नाही.";
  return;
 }
-if(window.speechSynthesis.getVoices().length){say();}
-else{
- if(status)status.textContent="आवाजांची यादी मिळवत आहे…";
- let done=false;
- const ready=()=>{if(done)return;done=true;window.speechSynthesis.removeEventListener("voiceschanged",ready);say();};
- window.speechSynthesis.addEventListener("voiceschanged",ready);
- setTimeout(()=>{if(!done){done=true;window.speechSynthesis.removeEventListener("voiceschanged",ready);say();}},1200);
+const voices=window.speechSynthesis.getVoices();
+const voice=voices.find(v=>/^mr([_-]|$)/i.test(v.lang));
+if(!voice){
+ const langs=[...new Set(voices.map(v=>v.lang).filter(Boolean))];
+ if(status)status.textContent="या ब्राउझरमध्ये मराठी आवाज उपलब्ध नाही. सध्या उपलब्ध भाषांचे संकेत: "+(langs.slice(0,8).join(", ")||"एकही आवाज नोंदलेला नाही")+". म्हणून चुकीचा उच्चार ऐकवण्याऐवजी ध्वनी थांबवला आहे.";
+ return;
 }
+const u=new SpeechSynthesisUtterance(t);
+u.voice=voice;u.lang=voice.lang;u.rate=.78;
+if(status)status.textContent="मराठी आवाज सुरू होत आहे…";
+u.onstart=()=>{if(status)status.textContent="मराठी आवाज सुरू आहे.";};
+u.onend=()=>{if(status)status.textContent="ध्वनी पूर्ण झाला.";};
+u.onerror=(e)=>{if(status)status.textContent="ध्वनी सुरू होऊ शकला नाही ("+e.error+").";};
+window.speechSynthesis.cancel();
+window.speechSynthesis.resume();
+window.speechSynthesis.speak(u);
 }
 document.addEventListener("click",e=>{
 const stage=e.target.closest("[data-stage]");if(stage){current=Number(stage.dataset.stage);question=0;answered=false;render();return;}
